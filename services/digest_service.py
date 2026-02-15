@@ -33,7 +33,7 @@ STOPWORDS = {
     "crypto",
 }
 
-fweqfe
+
 @dataclass
 class DigestCluster:
     key: str
@@ -49,6 +49,7 @@ class DigestService:
 
     def run(self, user_id: int, hours: int, max_clusters: int = 20) -> str:
         started_at = datetime.now()
+        print(f"[digest] llm_enabled={bool(self._client)} model={self._model}")
         #self._ensure_test_messages(user_id)
         messages = self._repo.list_messages_for_period(user_id=user_id, period_hours=hours, now=started_at)
         print(f"[digest] messages_in_period={len(messages)} period_hours={hours}")
@@ -64,7 +65,7 @@ class DigestService:
         llm_calls = 0
         output_lines = [f"Дайджест за последние {hours} ч.", f"Сформирован: {started_at.strftime('%Y-%m-%d %H:%M:%S')}"]
         if not clusters:
-            output_lines.append("- Данных недостаточно: unknown")
+            output_lines.append("- Данных недостаточно: нет сообщений за выбранный период.")
         else:
             for idx, cluster in enumerate(clusters, start=1):
                 extract_json, used_extract_llm = self._llm_extract(cluster)
@@ -82,6 +83,7 @@ class DigestService:
         self._repo.set_last_digest(
             user_id=user_id,
             digest_text=digest_text,
+            hours=hours,
             period_hours=hours,
             created_at=started_at.strftime("%Y-%m-%d %H:%M:%S"),
         )
@@ -153,15 +155,16 @@ class DigestService:
             if isinstance(parsed, dict):
                 return parsed, True
         except Exception:
-            pass
-        return fallback, True
+            return fallback, False
 
+        return fallback, False
     def _llm_digest(self, cluster: DigestCluster, extracted: dict) -> tuple[list[str], bool]:
         fallback = [
             f"Тема: {cluster.key}.",
-            "Подтвержденные факты: unknown.",
-            "Риски/вывод: unknown.",
+            "Ключевые строки (сырьё):",
         ]
+        for m in cluster.messages[:3]:
+            fallback.append((m.message.text or "")[:200].replace("\n", " "))
         if not self._client:
             return fallback, False
 
@@ -173,12 +176,14 @@ class DigestService:
         )
         try:
             response = self._client.responses.create(model=self._model, input=prompt)
-            lines = [line.strip("-• ").strip() for line in (response.output_text or "").splitlines() if line.strip()]
+            lines = [line.strip("— ").strip() for line in (response.output_text or "").splitlines()]
+            lines = [ln for ln in lines if ln]
             if lines:
                 return lines[:3], True
         except Exception:
-            pass
-        return fallback, True
+            return fallback, False
+
+        return fallback, False
 
     def _parse_json_response(self, text: str) -> dict | None:
         raw = text.strip()

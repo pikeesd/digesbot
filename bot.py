@@ -6,7 +6,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from config import Config
 from handlers import routers
-from storage import InMemoryDB, Repository
+from storage import SQLiteDB, Repository
 
 
 async def main() -> None:
@@ -16,10 +16,11 @@ async def main() -> None:
     bot = Bot(token=config.bot_token)
     dp = Dispatcher(storage=MemoryStorage())
 
-    db = SQLiteDB(config.db_path)
+    db = SQLiteDB(config.db_path)   # или config.db_path / config.db_path
     db.init()
     repo = Repository(db)
     dp["repo"] = repo
+    
 
     for item in routers:
         dp.include_router(item)

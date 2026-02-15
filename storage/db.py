@@ -1,6 +1,9 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import sqlite3
+from pathlib import Path
+
 
 @dataclass
 class ChannelRecord:
@@ -21,6 +24,7 @@ class RuleRecord:
 @dataclass
 class LastDigestRecord:
     text: str
+    hours: int
     period_hours: int
     created_at: str
 
@@ -57,3 +61,64 @@ class InMemoryDB:
         value = self._next_rule_id
         self._next_rule_id += 1
         return value
+
+class SQLiteDB:
+    def __init__(self, path: str) -> None:
+        self.path = str(Path(path))
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+
+        # Нормально для 2 процессов (бот + воркер)
+        self.conn.execute("PRAGMA journal_mode=WAL;")
+        self.conn.execute("PRAGMA synchronous=NORMAL;")
+        self.conn.execute("PRAGMA busy_timeout=5000;")
+
+    def init(self) -> None:
+        cur = self.conn.cursor()
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS channels (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            value TEXT NOT NULL,
+            source TEXT NOT NULL
+        )
+        """)
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            level TEXT NOT NULL,
+            rule_type TEXT NOT NULL,
+            value TEXT NOT NULL,
+            is_enabled INTEGER NOT NULL
+        )
+        """)
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            source TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS last_digest (
+            user_id INTEGER PRIMARY KEY,
+            text TEXT NOT NULL,
+            hours INTEGER NOT NULL,
+            period_hours INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
+        cur.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_dedupe
+        ON messages(user_id, source, created_at, text)
+        """)
+
+        self.conn.commit()
