@@ -1,0 +1,59 @@
+from dataclasses import dataclass, field
+from datetime import datetime
+
+
+@dataclass
+class ChannelRecord:
+    channel_id: int
+    value: str
+    source: str
+
+
+@dataclass
+class RuleRecord:
+    rule_id: int
+    level: str
+    rule_type: str
+    value: str
+    is_enabled: bool = True
+
+
+@dataclass
+class LastDigestRecord:
+    text: str
+    period_hours: int
+    created_at: str
+
+
+@dataclass
+class MessageRecord:
+    message_id: int
+    text: str
+    source: str
+    created_at: datetime
+
+
+@dataclass
+class UserRecord:
+    channels: list[ChannelRecord] = field(default_factory=list)
+    next_channel_id: int = 1
+    rules: list[RuleRecord] = field(default_factory=list)
+    messages: list[MessageRecord] = field(default_factory=list)
+    next_message_id: int = 1
+    last_digest: LastDigestRecord | None = None
+
+
+class InMemoryDB:
+    def __init__(self) -> None:
+        self._users: dict[int, UserRecord] = {}
+        self._next_rule_id: int = 1
+
+    def get_user(self, user_id: int) -> UserRecord:
+        if user_id not in self._users:
+            self._users[user_id] = UserRecord()
+        return self._users[user_id]
+
+    def allocate_rule_id(self) -> int:
+        value = self._next_rule_id
+        self._next_rule_id += 1
+        return value
