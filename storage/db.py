@@ -62,6 +62,7 @@ class InMemoryDB:
         self._next_rule_id += 1
         return value
 
+
 class SQLiteDB:
     def __init__(self, path: str) -> None:
         self.path = str(Path(path))
@@ -72,53 +73,93 @@ class SQLiteDB:
         self.conn.execute("PRAGMA journal_mode=WAL;")
         self.conn.execute("PRAGMA synchronous=NORMAL;")
         self.conn.execute("PRAGMA busy_timeout=5000;")
+        self.conn.execute("PRAGMA foreign_keys = ON;")
 
     def init(self) -> None:
         cur = self.conn.cursor()
 
-        cur.execute("""
+        cur.execute(
+            """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY
+        )
+        """
+        )
+
+        cur.execute(
+            """
         CREATE TABLE IF NOT EXISTS channels (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             value TEXT NOT NULL,
-            source TEXT NOT NULL
+            source TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
         )
-        """)
+        """
+        )
 
-        cur.execute("""
+        cur.execute(
+            """
         CREATE TABLE IF NOT EXISTS rules (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             level TEXT NOT NULL,
             rule_type TEXT NOT NULL,
             value TEXT NOT NULL,
-            is_enabled INTEGER NOT NULL
-        )
-        """)
+            is_enabled INTEGER NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 
-        cur.execute("""
+        )
+        """
+        )
+
+        cur.execute(
+            """
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             text TEXT NOT NULL,
             source TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        )
-        """)
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 
-        cur.execute("""
+        )
+        """
+        )
+
+        cur.execute(
+            """
         CREATE TABLE IF NOT EXISTS last_digest (
             user_id INTEGER PRIMARY KEY,
             text TEXT NOT NULL,
             hours INTEGER NOT NULL,
             period_hours INTEGER NOT NULL,
-            created_at TEXT NOT NULL
-        )
-        """)
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 
-        cur.execute("""
+        )
+        """
+        )
+        cur.execute(
+            """
+        CREATE TABLE IF NOT EXISTS llm_usage (
+        user_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        PRIMARY KEY(user_id, date)
+        );
+        """
+        )
+
+        cur.execute(
+            """
         CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_dedupe
         ON messages(user_id, source, created_at, text)
-        """)
+        """
+        )
+
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_channels_user ON channels(user_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_rules_user ON rules(user_id)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id)")
 
         self.conn.commit()

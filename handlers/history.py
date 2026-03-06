@@ -11,7 +11,7 @@ router = Router()
 
 def history_keyboard():
     kb = InlineKeyboardBuilder()
-    kb.button(text="⬅️ Назад в меню", callback_data="nav:menu")
+    kb.button(text="⬅️ Back to menu", callback_data="nav:menu")
     return kb.as_markup()
 
 
@@ -21,15 +21,19 @@ async def open_history(message: Message, state: FSMContext, repo: Repository) ->
     digest = repo.get_last_digest(message.from_user.id)
     if digest is None:
         await message.answer(
-            "История пуста. Сначала запустите дайджест.",
+            "The history is empty. Please run the digest first.",
             reply_markup=history_keyboard(),
         )
         return
 
     text = (
-        "Последний дайджест:\n"
-        f"Период: {digest.period_hours} ч.\n"
-        f"Создан: {digest.created_at}\n\n"
+        "Latest digest:\n"
+        f"Period: {digest.period_hours} ч.\n"
+        f"Created: {digest.created_at}\n\n"
         f"{digest.text}"
     )
+    MAX_LEN = 4096
+    if len(text) > MAX_LEN:
+        text = text[: MAX_LEN - 20] + "\n\n... (truncated)"
+
     await message.answer(text, reply_markup=history_keyboard())

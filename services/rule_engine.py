@@ -21,7 +21,9 @@ class RuleEngine:
         return raw_text.strip()
 
     @staticmethod
-    def classify_message(message: MessageRecord, rules: list[RuleRecord]) -> ClassifiedMessage:
+    def classify_message(
+        message: MessageRecord, rules: list[RuleRecord]
+    ) -> ClassifiedMessage:
         text = message.text
         text_lc = text.lower()
         matched_levels: set[str] = set()
@@ -39,7 +41,9 @@ class RuleEngine:
             return ClassifiedMessage(message=message, level="L3", matched_rule_ids=[])
 
         level = max(matched_levels, key=lambda item: LEVEL_PRIORITY.get(item, 0))
-        return ClassifiedMessage(message=message, level=level, matched_rule_ids=matched_rule_ids)
+        return ClassifiedMessage(
+            message=message, level=level, matched_rule_ids=matched_rule_ids
+        )
 
     @staticmethod
     def _rule_matches(rule: RuleRecord, text: str, text_lc: str) -> bool:

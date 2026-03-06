@@ -61,7 +61,9 @@ async def main():
 
     config = Config.from_env()
 
-    if not getattr(config, "tg_api_id", None) or not getattr(config, "tg_api_hash", None):
+    if not getattr(config, "tg_api_id", None) or not getattr(
+        config, "tg_api_hash", None
+    ):
         raise RuntimeError("TG_API_ID / TG_API_HASH missing in .env")
 
     db = SQLiteDB(config.db_path)
@@ -112,7 +114,7 @@ async def main():
                             repo.add_message(
                                 user_id=user_id,
                                 text=text,
-                                source=username,      # readable in DB
+                                source=username,  # readable in DB
                                 created_at=msg.date,
                             )
                             count += 1
@@ -153,9 +155,16 @@ async def main():
                     created_at=dt,
                 )
             except Exception as e:
-                log.exception("DB insert failed user_id=%s chat_id=%s err=%s", user_id, chat_id, e)
+                log.exception(
+                    "DB insert failed user_id=%s chat_id=%s err=%s", user_id, chat_id, e
+                )
 
-        log.info("saved chat_id=%s len=%s users=%s", chat_id, len(text), len(chat_to_users[chat_id]))
+        log.info(
+            "saved chat_id=%s len=%s users=%s",
+            chat_id,
+            len(text),
+            len(chat_to_users[chat_id]),
+        )
 
     # refresh loop (keeps worker alive)
     while True:
